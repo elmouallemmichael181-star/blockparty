@@ -1,0 +1,41 @@
+{
+ "id": "value-lookahead-515f50b8",
+ "name": "value-lookahead",
+ "kind": 4,
+ "eval": 2,
+ "K": 12,
+ "M": 12,
+ "beam": 24,
+ "time_aware": true,
+ "gamma": 0.97,
+ "death": 0.0,
+ "combo_bonus": 0.0,
+ "weights": {},
+ "network": "value-net-f4ca5673.npz",
+ "training": {
+  "method": "td-ntuple",
+  "games": 34816,
+  "gamma": 0.97,
+  "warm": "value-net-3ce78983.npz",
+  "validation_mean": 2003.3,
+  "scoring": "triangular"
+ },
+ "stats": {
+  "games": 1000,
+  "profile": "mixed",
+  "max_moves": 200,
+  "mean": 2078.533,
+  "median": 2206.5,
+  "p10": 1118.8,
+  "high": 3333.0,
+  "pieces": 176.993,
+  "lines": 92.034,
+  "multi_clears": 25.621,
+  "board_locked_rate": 0.223,
+  "decision_ms_mean": 26.124,
+  "decision_ms_max": 143.995,
+  "wall_s": 397.77
+ },
+ "created": 1797946969.8464963,
+ "parent": "value-net-34e8ebe8"
+}

@@ -1,5 +1,5 @@
 {
- "current": "value-net-34e8ebe8",
+ "current": "value-lookahead-515f50b8",
  "history": [
   {
    "from": null,
@@ -61,6 +61,63 @@
      ],
      "win_rate": 0.923,
      "locked_diff": -0.226
+    }
+   }
+  },
+  {
+   "from": "value-net-34e8ebe8",
+   "to": "value-lookahead-515f50b8",
+   "at": 1797946969.849312,
+   "evidence": {
+    "block": 2,
+    "champion": {
+     "games": 1000,
+     "profile": "mixed",
+     "max_moves": 200,
+     "mean": 1948.845,
+     "median": 2090.0,
+     "p10": 906.3,
+     "high": 3195.0,
+     "pieces": 175.158,
+     "lines": 90.03,
+     "multi_clears": 22.079,
+     "board_locked_rate": 0.24,
+     "decision_ms_mean": 1.288,
+     "decision_ms_max": 48.055,
+     "wall_s": 20.214
+    },
+    "challenger": {
+     "games": 1000,
+     "profile": "mixed",
+     "max_moves": 200,
+     "mean": 2078.533,
+     "median": 2206.5,
+     "p10": 1118.8,
+     "high": 3333.0,
+     "pieces": 176.993,
+     "lines": 92.034,
+     "multi_clears": 25.621,
+     "board_locked_rate": 0.223,
+     "decision_ms_mean": 26.124,
+     "decision_ms_max": 143.995,
+     "wall_s": 397.77
+    },
+    "paired": {
+     "mean_diff": 129.7,
+     "mean_ci": [
+      91.7,
+      170.2
+     ],
+     "median_ci": [
+      102.0,
+      137.0
+     ],
+     "p10_ci": [
+      -41.3,
+      393.0
+     ],
+     "win_rate": 0.791,
+     "locked_diff": -0.017
     }
    }
   }
