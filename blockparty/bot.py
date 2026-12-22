@@ -14,7 +14,7 @@ class Status:
 
 
 class Bot:
-    def __init__(self, dev, strategy=None, recorder=None, observe=False, budget_ms=250, cal=None, status=None, max_moves=None):
+    def __init__(self, dev, strategy=None, recorder=None, observe=False, budget_ms=120, cal=None, status=None, max_moves=None):
         self.dev, self.rec, self.observe, self.budget = dev, recorder, observe, budget_ms
         self.strategy = strategy or S.champion(); self.engine = self.strategy.compile()
         sim = getattr(dev, "simulated", False); self.keep_cal = cal is None and not sim and not observe

@@ -21,7 +21,7 @@ def cmd_doctor(a):
     def line(name, good, fix=""):
         nonlocal ok; ok &= bool(good); print(("ok    " if good else "FAIL  ") + name + ("" if good else f"  -> {fix}"))
     line(f"solver library {nt.LIB.name}", True)
-    s = S.champion(); t = time.perf_counter(); nt.solve(s.compile(), 0, [1, 3, 7], budget_ms=250); print(f"      champion {s.id}: {1000 * (time.perf_counter() - t):.0f} ms for a cold plan")
+    s = S.champion(); t = time.perf_counter(); nt.solve(s.compile(), 0, [1, 3, 7], budget_ms=120); print(f"      champion {s.id}: {1000 * (time.perf_counter() - t):.0f} ms for a cold plan")
     if sys.platform != "darwin":
         print("skip  macOS checks (not on a Mac)"); return
     try:
@@ -163,7 +163,7 @@ def main():
         return q
     add("doctor", cmd_doctor, "check solver, permissions, window, recognition")
     add("panel", cmd_panel, "control panel", True).add_argument("--port", type=int, default=8765)
-    q = add("play", cmd_play, "play one game", True); q.add_argument("--observe", action="store_true"); q.add_argument("--strategy"); q.add_argument("--budget", type=float, default=250); q.add_argument("--moves", type=int); q.add_argument("--no-video", action="store_true")
+    q = add("play", cmd_play, "play one game", True); q.add_argument("--observe", action="store_true"); q.add_argument("--strategy"); q.add_argument("--budget", type=float, default=120); q.add_argument("--moves", type=int); q.add_argument("--no-video", action="store_true")
     add("calibrate", cmd_calibrate, "measure drag accuracy with real placements", True).add_argument("--moves", type=int, default=10)
     add("coach", cmd_coach, "learn from your own play", True).add_argument("--no-learn", action="store_true")
     q = add("replay", cmd_replay, "read a gameplay video"); q.add_argument("video"); q.add_argument("--step", type=int, default=1); q.add_argument("--annotate"); q.add_argument("--learn", action="store_true")

@@ -106,3 +106,17 @@ def test_strategy_store_promote_and_rollback(tmp_path, monkeypatch):
     assert bench.try_promote(HAND, 150, log=q)[0] and S.champion().id == HAND.id        # clearly better: promoted
     assert not bench.try_promote(S.baselines()[0], 150, log=q)[0] and S.champion().id == HAND.id
     assert S.rollback() == first and len(S.versions()) >= 2
+
+
+def test_learning_updates_model_once(tmp_path, monkeypatch):
+    """Learning changes parameters, needs 3 agreeing observations, and ignores a renamed duplicate."""
+    from blockparty import analyze as A
+    monkeypatch.setattr(A, "DATA", tmp_path); monkeypatch.setattr(A, "OBS_FILE", tmp_path / "o.json"); (tmp_path / "o.json").write_text('{"counts":{}}')
+    mv = lambda i, n, d: dict(shape=3, pos=i, board=i, predicted_lines=n, score_before=0, score_after=2 + d, ok=True)
+    r = dict(moves=[mv(0, 1, 7), mv(1, 1, 7), mv(2, 2, 25)], trays=[[1, 3, 3]]); q = lambda m: None
+    assert A.apply_learning(r, "a.mov", q) and not (tmp_path / "scoring.json").exists()
+    assert json.loads((tmp_path / "o.json").read_text())["counts"] == {"X": 1, "XX": 2}
+    assert not A.apply_learning(r, "renamed.mov", q)
+    A.apply_learning(dict(moves=[mv(5, 1, 7), mv(6, 2, 25), mv(7, 2, 25)], trays=[]), "b.mov", q)
+    assert json.loads((tmp_path / "scoring.json").read_text())["line"][:3] == [0, 7, 25]
+    assert not A.fit_scoring([mv(0, 1, 7), mv(1, 1, 7), mv(2, 1, 9)])[1]["confirmed"]             # streak-like disagreement

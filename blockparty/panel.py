@@ -12,9 +12,9 @@ body{font:15px system-ui;margin:24px;max-width:720px;color:#1c1c22;background:#f
 button{font:inherit;padding:8px 14px;margin:0 6px 8px 0}#stop{background:#c62828;color:#fff;border:0;border-radius:6px}
 .r{display:flex;gap:28px;flex-wrap:wrap}table{border-collapse:collapse}td{padding:3px 14px 3px 0}#b{display:grid;grid-template-columns:repeat(8,22px);gap:2px}#b i{height:22px;background:#8883}#b i.x{background:#4a6cf0}pre{white-space:pre-wrap}</style>
 <h2>Block Party bot</h2><div><button data-c=start>Start</button><button data-c=observe>Observe only</button><button data-c=calibrate>Calibrate</button><button data-c=train>Training mode</button><button data-c=stopsoft>Stop</button><button id=stop data-c=estop>Emergency stop</button><button data-c=export>Export session</button></div>
-<div class=r><div id=b></div><table id=t></table></div><pre id=l></pre><p>On the Mac, Esc or the pointer in the top-left screen corner also stops everything.</p>
+<div class=r><div id=b></div><table id=t></table></div><p id=m></p><pre id=l></pre><p>On the Mac, Esc or the pointer in the top-left screen corner also stops everything.</p>
 <script>const T=location.hash.slice(1),q=(p,m)=>fetch(p,{method:m,headers:{'X-Token':T}}).then(r=>r.json());
-document.querySelectorAll('button').forEach(b=>b.onclick=()=>q('/do/'+b.dataset.c,'POST').then(r=>r.message&&(l.textContent=r.message)));
+document.querySelectorAll('button').forEach(b=>b.onclick=()=>q('/do/'+b.dataset.c,'POST').then(r=>m.textContent=r.message||''));
 setInterval(()=>q('/status','GET').then(s=>{b.innerHTML=s.cells.split('').map(c=>'<i class="'+(c=='X'?'x':'')+'"></i>').join('');
 t.replaceChildren(...s.rows.map(([k,v])=>{const r=document.createElement('tr');for(const x of[k,v]){const d=document.createElement('td');d.textContent=x;r.append(d)}return r}));l.textContent=s.log}),400)</script>"""
 
@@ -36,7 +36,7 @@ class Controller:
             try:
                 dev = self.make(); s = S.champion(); rec = Recorder(dict(strategy=s.id, observe=observe, scoring=S.scoring().__dict__)); self.dir = rec.dir; self.st.recording = str(rec.dir)
                 self.bot = Bot(dev, s, rec, observe=observe, status=self.st, max_moves=max_moves); self.bot.run()
-                if self.bot.final and not observe and self.bot.final > (best() or 0):
+                if self.bot.final and not observe and not getattr(dev, "simulated", False) and self.bot.final > (best() or 0):
                     PB.write_text(json.dumps(dict(score=self.bot.final, session=rec.dir.name, strategy=s.id)))
             except Exception as e:
                 self.st.state, self.st.reason = "stopped", f"{type(e).__name__}: {e}"

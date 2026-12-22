@@ -1,5 +1,5 @@
 """Learning evidence from recordings: move reconstruction, scoring fit, piece statistics."""
-import json, time
+import hashlib, json, time
 from collections import Counter, defaultdict
 import cv2
 from . import rules as R, vision as V
@@ -121,11 +121,16 @@ def session_trays(evs):
     return out
 
 
-def apply_learning(reports, source, log=print):
-    """Merge evidence once per source into the piece belief and (only if confirmed) the scoring model."""
+def fingerprint(moves):
+    return hashlib.sha1(json.dumps([[m["shape"], m["pos"], str(m["board"])] for m in moves if m["ok"]]).encode()).hexdigest()[:16]
+
+
+def apply_learning(reports, name, log=print):
+    """Merge evidence once per game (identified by its moves, not its file name) into the piece belief and (only if confirmed) the scoring model."""
     led = DATA / "learned_sources.json"; done = json.loads(led.read_text()) if led.exists() else {}
-    if source in done:
-        log(f"{source}: already learned, skipped"); return False
+    source = fingerprint(reports["moves"])
+    if not reports["moves"] or source in done:
+        log(f"{name}: no moves or already learned, skipped"); return False
     obs = json.loads(OBS_FILE.read_text()); n = 0
     for t in reports["trays"]:
         for m in t:
@@ -134,7 +139,7 @@ def apply_learning(reports, source, log=print):
     evf = DATA / "scoring_evidence.json"; ev = json.loads(evf.read_text()) if evf.exists() else []
     ev += [dict(predicted_lines=m["predicted_lines"], shape=m["shape"], score_before=m["score_before"], score_after=m["score_after"], ok=m["ok"]) for m in reports["moves"]]
     evf.write_text(json.dumps(ev)); fit = fit_scoring(ev)
-    done[source] = dict(at=time.time(), pieces=n, moves=len(reports["moves"])); led.write_text(json.dumps(done, indent=1))
+    done[source] = dict(name=name, at=time.time(), pieces=n, moves=len(reports["moves"])); led.write_text(json.dumps(done, indent=1))
     conf = {k: v["bonus"] for k, v in fit.items() if v["confirmed"] and k > 0}
     if conf:
         line = [0.0] * 17
@@ -142,5 +147,5 @@ def apply_learning(reports, source, log=print):
             line[k] = float(conf[k]) if k in conf else max(line[k - 1] + (line[k - 1] - line[k - 2] if k > 1 else 0), line[k - 1] * k / max(k - 1, 1))
         (DATA / "scoring.json").write_text(json.dumps(dict(name="fitted", per_cell=1.0, line=line, confirmed=False), indent=1))
         log(f"scoring model updated from footage for {sorted(conf)} line(s); retrain with ./bp train")
-    log(f"learned {n} pieces, {len(reports['moves'])} moves from {source}")
+    log(f"learned {n} pieces, {len(reports['moves'])} moves from {name}")
     return True
