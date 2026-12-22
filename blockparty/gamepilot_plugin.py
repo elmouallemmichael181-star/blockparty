@@ -10,10 +10,9 @@ from gamepilot.vision.types import Detection, Observation
 if not hasattr(base, "DragAction"):
     raise RuntimeError("This GamePilot version cannot drag. Use the newer one from the brickbreaker project.")
 
-from . import rules as R, strategies as S, vision as V      # noqa: E402
+from . import learner, native as nt, rules as R, strategies as S, vision as V      # noqa: E402
 from .bot import Bot                                         # noqa: E402
 from .device import SimPhone                                 # noqa: E402
-from .paths import RUNS                                      # noqa: E402
 from .recorder import Recorder                               # noqa: E402
 
 GAP = .8            # seconds without a frame: GamePilot was paused or lost the window; plan afresh
@@ -112,14 +111,18 @@ class Strategy:
     def __init__(self, params, simulated):
         self.params, self.simulated, self.dry_run = params, simulated, False
         self.score_est, self.stats, self.dev, self.th, self.bot, self.last_t = None, {}, None, None, None, -1e9
-        self.gesture, self.msgs, self.ended, self.total = 0, [], None, dict(placed=0, failed=0)
+        self.gesture, self.msgs, self.ended, self.total, self.beat = 0, [], None, dict(placed=0, failed=0), 0.
+        if not simulated:
+            learner.spawn()
 
     def set_params(self, params): self.params = params
 
     def _start(self):
         self._kill(); dev = _LockstepDevice(self.simulated); champ = S.champion()
+        nt.set_rules(S.scoring()); nt.set_catalog(); L = learner.state()      # whatever was learned since the last game
         rec = None if self.simulated else Recorder(dict(strategy=champ.id, via="GamePilot", observe=self.dry_run, scoring=S.scoring().__dict__), video=False)
         self.dev, self.ended, self.msgs = dev, None, []
+        self.intro = f"playing with {champ.id}; learned from {L['games']} real games, {L['improved']} upgrades so far; learning: {L['status']}"
         self.bot = Bot(dev, champ, rec, observe=self.dry_run, budget_ms=float(self.params.get("think_ms", 120)), say=self.msgs.append)
 
         def run():
@@ -146,9 +149,13 @@ class Strategy:
             self.last_t = obs.t; return base.Decision(reason="game over", confidence=1.)
         if self.dev is None or self.ended is not None or obs.t - self.last_t > GAP or obs.t < self.last_t:
             self._start()
+        if obs.t - self.beat > 1 or obs.t < self.beat:
+            self.beat = obs.t; learner.touch_playing()
         self.last_t = obs.t; n = len(self.msgs); before = (self.bot.st.placed, self.bot.st.failed)
         steps = self.dev.resume(obs.image, obs.t); st = self.bot.st
         d = base.Decision(confidence=1., reason=self.msgs[-1] if len(self.msgs) > n else st.move and f"{st.state}: {st.move}" or st.state)
+        if self.intro:
+            d.reason, self.intro = self.intro, None
         for a, u, v in steps:
             self.gesture += a == "press"
             d.gestures.append(base.DragAction(a, u, v, self.gesture, st.move))
@@ -196,29 +203,3 @@ class Simulator:
             if action == "press": self.d.down(x, y)
             elif action == "move": self.d.move(x, y)
             else: self.d.up()
-
-
-class Plugin(base.GamePlugin):
-    name = "block_party"
-    description = "8x8 block puzzle: exhaustive tray search, learned board evaluation and look-ahead."
-    input_kind = "drag"
-    rollback_metric = "score_per_min"
-    _sim = False
-
-    def param_specs(self, profile):
-        return [base.ParamSpec("think_ms", 120, 20, 400, "Longest planning time per move", optimize=False)]
-
-    def canonical_size(self, profile):
-        w = int(profile.get("vision", {}).get("canonical_width", 360))
-        return w, round(w * float(profile.get("viewport", {}).get("aspect", 2.1727)))
-
-    def create_vision(self, profile, physics, ocr_backend=None):
-        return Vision()
-
-    def create_strategy(self, profile, params, physics, frame_size):
-        sim, self._sim = self._sim, False                     # set by create_simulator when GamePilot starts practice mode
-        return Strategy(params, sim)
-
-    def create_simulator(self, profile, physics, seed=0, randomize=True):
-        self._sim = True
-        return Simulator(seed, float(profile.get("simulator", {}).get("game_seconds", 300)))

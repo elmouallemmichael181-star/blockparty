@@ -8,3 +8,7 @@ runs/
 dist/
 data/drag_calibration.json
 data/personal_best.json
+data/playing
+data/learning.json
+data/learner.l*
+data/trainer*.npz

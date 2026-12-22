@@ -1,12 +1,12 @@
 """ctypes bridge to the compiled engine (built on demand)."""
-import ctypes as ct, os, platform, subprocess
+import ctypes as ct, hashlib, os, platform, subprocess
 import numpy as np
-from .paths import ROOT, DATA
+from .paths import DATA, HOME, ROOT
 from .rules import Scoring
 from .shapes import MASKS, belief
 
 SRC = ROOT / "engine" / "bp.cpp"
-LIB = ROOT / "engine" / f"libbp-{platform.system().lower()}-{platform.machine()}.so"
+LIB = (DATA if HOME else ROOT / "engine") / f"libbp-{platform.system().lower()}-{platform.machine()}-{hashlib.sha1(SRC.read_bytes()).hexdigest()[:8]}.so"
 FEATURES = ["filled", "edges", "holes", "dead_ends", "regions", "largest_region", "no_3x3", "n_3x3", "no_line5",
             "n_line5", "no_2x3", "no_bigL", "near_full_lines", "line_fill_sq", "mobility", "p_stuck"]
 
@@ -32,7 +32,7 @@ class Result(ct.Structure):
 
 
 def build(force=False):
-    if not force and LIB.exists() and LIB.stat().st_mtime >= SRC.stat().st_mtime:
+    if not force and LIB.exists():
         return LIB
     cxx = os.environ.get("CXX", "clang++" if platform.system() == "Darwin" else "g++")
     tmp = LIB.with_suffix(f".{os.getpid()}.tmp")
@@ -48,7 +48,7 @@ _u64p, _dp, _fp = P(ct.c_uint64), P(ct.c_double), P(ct.c_float)
 for _n, _r, _a in [
     ("bp_nf", ct.c_int, []), ("bp_nt", ct.c_int, []), ("bp_set_rules", None, [ct.c_double, _dp]),
     ("bp_set_catalog", ct.c_int, [_u64p, _dp, ct.c_int]), ("bp_set_ntuple", None, [_fp]), ("bp_get_ntuple", None, [_fp]),
-    ("bp_fits", ct.c_uint64, [ct.c_uint64, ct.c_uint64]), ("bp_apply", ct.c_uint64, [ct.c_uint64, ct.c_uint64, ct.c_int, P(ct.c_int)]),
+    ("bp_td_state", None, [_fp, _fp, ct.c_int]), ("bp_fits", ct.c_uint64, [ct.c_uint64, ct.c_uint64]), ("bp_apply", ct.c_uint64, [ct.c_uint64, ct.c_uint64, ct.c_int, P(ct.c_int)]),
     ("bp_features", None, [ct.c_uint64, _dp]), ("bp_eval", ct.c_double, [P(Strat), ct.c_uint64]),
     ("bp_solve", ct.c_int, [P(Strat), ct.c_uint64, _u64p, ct.c_int, ct.c_int, ct.c_uint64, ct.c_double, P(Plan), ct.c_int, _u64p]),
     ("bp_play", None, [P(Strat), _u64p, ct.c_int, ct.c_int, ct.c_int, ct.c_int, P(Result)]),
@@ -117,6 +117,16 @@ def play(strat, seeds, profile="mixed", max_moves=200, threads=None):
 
 def td_train(strat, seed0, rounds, per_round, profile="mixed", max_moves=200, alpha=1.0, threads=None):
     return _lib.bp_td_train(strat, seed0, rounds, per_round, PROFILES[profile], max_moves, threads or THREADS, alpha)
+
+
+
+def td_state(e=None, a=None):
+    """Read (no arguments) or restore the per-weight step-size memory of td_train."""
+    put = e is not None
+    e, a = (np.ascontiguousarray(x, np.float32).copy() if put else np.zeros(NT, np.float32) for x in (e, a))
+    assert e.size == a.size == NT
+    _lib.bp_td_state(e.ctypes.data_as(_fp), a.ctypes.data_as(_fp), int(put))
+    return e, a
 
 
 set_catalog()

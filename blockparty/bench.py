@@ -30,6 +30,11 @@ def paired(a, b, reps=4000, seed=0):
                 win_rate=round(float((b["score"] > a["score"]).mean()), 3), locked_diff=round(float((b["dead"] - a["dead"]).mean()), 4))
 
 
+def verdict(d, ms, max_ms=400):
+    """Promotion rule: mean CI above 0, median and 10th percentile not credibly worse, fast enough for live play."""
+    return bool(d["mean_ci"][0] > 0 and d["median_ci"][1] >= 0 and d["p10_ci"][1] >= 0 and ms <= max_ms)
+
+
 def table(rows):
     cols = ["mean", "median", "p10", "high", "pieces", "lines", "multi_clears", "board_locked_rate", "decision_ms_mean", "decision_ms_max"]
     head = "| strategy | " + " | ".join(cols) + " |\n|" + "---|" * (len(cols) + 1)
@@ -45,13 +50,12 @@ def compare(strats, n=1000, split=TEST, block=0, profile="mixed", max_moves=200,
 
 
 def try_promote(cand, n=1000, max_ms=400, log=print):
-    """Champion vs challenger on fresh held-out games. Promotion rule: mean CI above 0, median and
-    10th percentile not credibly worse, and mean decision time inside the live budget."""
+    """Champion vs challenger on fresh held-out games, judged by verdict()."""
     from . import strategies as S
     champ, block = S.champion(), S.next_trial()
     ra, sa = evaluate(champ, seeds(TEST, n, block)); rb, sb = evaluate(cand, seeds(TEST, n, block))
     d = paired(ra, rb)
-    ok = d["mean_ci"][0] > 0 and d["median_ci"][1] >= 0 and d["p10_ci"][1] >= 0 and sb["decision_ms_mean"] <= max_ms
+    ok = verdict(d, sb["decision_ms_mean"], max_ms)
     champ.stats, cand.stats = sa, sb
     S.save(cand)
     if S._champ()["current"]:

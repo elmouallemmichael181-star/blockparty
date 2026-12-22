@@ -384,6 +384,11 @@ static u64 flipH(u64 x) { x = ((x >> 1) & 0x5555555555555555ULL) | ((x & 0x55555
 // TD(0) afterstate learning with per-weight temporal-coherence step sizes. Games run in
 // parallel against frozen weights, updates are applied serially: deterministic per seed.
 static std::vector<float> TE, TA;
+API void bp_td_state(float *e, float *a, int set) {   // step-size memory, so training can continue where it stopped
+  if (TE.empty()) { TE.assign(NT, 0); TA.assign(NT, 0); }
+  if (set) { memcpy(TE.data(), e, NT * sizeof(float)); memcpy(TA.data(), a, NT * sizeof(float)); }
+  else { memcpy(e, TE.data(), NT * sizeof(float)); memcpy(a, TA.data(), NT * sizeof(float)); }
+}
 API double bp_td_train(const Strat *s, u64 seed0, int rounds, int perRound, int profile, int maxMoves, int threads, double alpha) {
   if (TE.empty()) { TE.assign(NT, 0); TA.assign(NT, 0); }
   double sum = 0;

@@ -92,12 +92,12 @@ def replay_video(path, step=1, width=640, annotate=None, log=print):
 
 def fit_scoring(moves):
     """Bonus = score change - cells placed, grouped by lines cleared at once. A value is confirmed
-    only with >=3 observations that all agree; streak/combo dependence shows up as disagreement."""
+    only with >=3 agreeing observations that are at least 80% of all (one misread score must not block it); streak/combo dependence shows up as disagreement."""
     by = defaultdict(Counter)
     for m in moves:
         if m.get("ok") and None not in (m.get("score_before"), m.get("score_after")):
             by[m["predicted_lines"]][m["score_after"] - m["score_before"] - bin(m["shape"]).count("1")] += 1
-    return {n: dict(observations=sum(c.values()), bonus=c.most_common(1)[0][0], consistent=len(c) == 1, confirmed=len(c) == 1 and sum(c.values()) >= 3, seen=dict(c)) for n, c in sorted(by.items())}
+    return {n: dict(observations=sum(c.values()), bonus=c.most_common(1)[0][0], consistent=len(c) == 1, confirmed=c.most_common(1)[0][1] >= 3 and c.most_common(1)[0][1] >= .8 * sum(c.values()), seen=dict(c)) for n, c in sorted(by.items())}
 
 
 def session_moves(evs):

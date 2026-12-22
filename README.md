@@ -24,18 +24,11 @@ Solver-first bot for private, authorised practice of an 8x8 block puzzle through
 
 ## Play it from GamePilot
 
-```sh
-./add_to_gamepilot.sh
-```
+Block Party is built into GamePilot 1.3: pick it in the game list, have a game showing in iPhone Mirroring, press **Start**.
+It retrains itself after each real game (`blockparty/learner.py`) and switches version only when the new one wins on held-out games.
 
-Run once (and again after an update that changes the profile). It adds Block Party to `~/GamePilotData`, where every
-GamePilot version finds it, then finds GamePilot on this Mac and starts it (`--no-open` skips that). Pick **Block Party** in the game list, open a
-game in iPhone Mirroring, press **Calibrate**, then **Start**. GamePilot provides capture, recording, emergency stop and the safety
-guard that checks every mouse event; `blockparty/gamepilot_plugin.py` provides the vision and the moves. It needs the
-GamePilot from the `brickbreaker` project (the version with drag support).
-
-Tests against the real GamePilot engine: `GAMEPILOT_SRC=/path/to/brickbreaker python -m pytest tests/test_gamepilot.py`
-(using GamePilot's Python environment). They use the practice simulator, not a phone.
+This repository is where the code is developed; `for_gamepilot/sync.sh /path/to/gamepilot` copies it into a GamePilot
+source tree, with its tests. The `./bp` commands below run the same bot without GamePilot.
 
 ## First run on the Mac
 
