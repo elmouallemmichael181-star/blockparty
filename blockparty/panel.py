@@ -35,7 +35,7 @@ class Controller:
             self.st = Status(state="starting")
             try:
                 dev = self.make(); s = S.champion(); rec = Recorder(dict(strategy=s.id, observe=observe, scoring=S.scoring().__dict__)); self.dir = rec.dir; self.st.recording = str(rec.dir)
-                self.bot = Bot(dev, s, rec, observe=observe, status=self.st, max_moves=max_moves); self.bot.run()
+                self.bot = Bot(dev, s, rec, observe=observe, status=self.st, max_moves=max_moves, wait_s=600); self.bot.run()
                 if self.bot.final and not observe and not getattr(dev, "simulated", False) and self.bot.final > (best() or 0):
                     PB.write_text(json.dumps(dict(score=self.bot.final, session=rec.dir.name, strategy=s.id)))
             except Exception as e:

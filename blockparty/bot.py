@@ -14,7 +14,8 @@ class Status:
 
 
 class Bot:
-    def __init__(self, dev, strategy=None, recorder=None, observe=False, budget_ms=120, cal=None, status=None, max_moves=None):
+    def __init__(self, dev, strategy=None, recorder=None, observe=False, budget_ms=120, cal=None, status=None, max_moves=None, wait_s=0, say=None):
+        self.wait_s, self.say = wait_s, say or (lambda m: None)
         self.dev, self.rec, self.observe, self.budget = dev, recorder, observe, budget_ms
         self.strategy = strategy or S.champion(); self.engine = self.strategy.compile()
         sim = getattr(dev, "simulated", False); self.keep_cal = cal is None and not sim and not observe
@@ -81,8 +82,28 @@ class Bot:
                 self.rec.close(reason)
         return reason
 
+    def _wait_for_game(self):
+        """Look, never touch, until a playable board shows up."""
+        t0, told = self.dev.now(), -1e9
+        while True:
+            if self._stopping():
+                raise InterruptedError("stopped")
+            img = self.dev.grab(); rd = V.read(img)
+            if rd.screen == "play":
+                self.geom, self.size = rd.geom, self.dev.size(); self.say("Board found. Playing now: hands off the mouse, Esc stops."); return True
+            if self.dev.now() - told > 10:
+                told = self.dev.now(); self.st.state = "waiting for a game"
+                self.say("Waiting: I can see the phone window but no game board yet. Start a game (Esc stops).")
+                if self.rec:
+                    self.rec.snapshot("waiting", img)
+            if self.dev.now() - t0 > self.wait_s:
+                return False
+            self.dev.sleep(.2)
+
     def _run(self):
         fails, banned, prev = 0, set(), None
+        if self.wait_s and not self._wait_for_game():
+            return "no game board appeared"
         while True:
             self.st.state = "reading"; img, rd = self.look()
             if rd.screen == "game_over":
@@ -146,6 +167,7 @@ class Bot:
                     self.rec.snapshot("failed-" + why.replace(" ", "_"), V.annotate(img2, after, (pc.mask, pos)))
                 elif self.st.placed % 10 == 1:
                     self.rec.snapshot("move", V.annotate(img, rd, (pc.mask, pos)))
+            self.say(f"{self.st.placed:3} placed  score {after.score if after.score is not None else '?'}  {self.st.move}: {'ok' if done else 'FAILED, ' + why}")
             self.st.log = (self.st.log + [f"{self.st.move}: {'ok' if done else why}"])[-8:]
             if why == "unexpected board" and self.st.mismatches >= 3:
                 return "stopped: board repeatedly differs from prediction"

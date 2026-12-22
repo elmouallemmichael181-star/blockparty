@@ -120,3 +120,14 @@ def test_learning_updates_model_once(tmp_path, monkeypatch):
     A.apply_learning(dict(moves=[mv(5, 1, 7), mv(6, 2, 25), mv(7, 2, 25)], trays=[]), "b.mov", q)
     assert json.loads((tmp_path / "scoring.json").read_text())["line"][:3] == [0, 7, 25]
     assert not A.fit_scoring([mv(0, 1, 7), mv(1, 1, 7), mv(2, 1, 9)])[1]["confirmed"]             # streak-like disagreement
+
+
+def test_waits_for_game_without_touching():
+    d = SimPhone(1); d.popup = True; slow, said = d.sleep, []
+
+    def sleep(s):
+        slow(s); assert d.presses == 0 or not d.popup
+        if d.t > 15: d.popup = False
+    d.sleep = sleep; b = Bot(d, HAND, max_moves=2, wait_s=60, say=said.append)
+    assert b.run() == "move limit" and "Waiting" in said[0] and "Board found" in " ".join(said) and "ok" in said[-1]
+    e = SimPhone(1); e.popup = True; assert Bot(e, HAND, wait_s=3).run() == "no game board appeared" and e.presses == 0

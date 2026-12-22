@@ -52,7 +52,8 @@ def cmd_play(a):
     from .bot import Bot
     from .recorder import Recorder
     s = S.load(a.strategy) if a.strategy else S.champion(); rec = Recorder(dict(strategy=s.id, sim=a.sim, observe=a.observe, scoring=S.scoring().__dict__), video=not a.no_video)
-    b = Bot(device(a), s, rec, observe=a.observe, budget_ms=a.budget, max_moves=a.moves)
+    b = Bot(device(a), s, rec, observe=a.observe, budget_ms=a.budget, max_moves=a.moves, wait_s=600, say=lambda m: print(m, flush=True))
+    print(f"Bot is running with {s.id}.", flush=True)
     try:
         why = b.run()
     except KeyboardInterrupt:
@@ -64,7 +65,7 @@ def cmd_calibrate(a):
     """Real placements, reporting measured control accuracy."""
     from .bot import Bot
     from .recorder import Recorder, events
-    rec = Recorder(dict(calibration=True, sim=a.sim)); b = Bot(device(a), None, rec, max_moves=a.moves); why = b.run()
+    rec = Recorder(dict(calibration=True, sim=a.sim)); b = Bot(device(a), None, rec, max_moves=a.moves, wait_s=600, say=lambda m: print(m, flush=True)); why = b.run()
     mv = [e for e in events(rec.dir) if e["kind"] == "move"]; good = sum(e["ok"] for e in mv); print(why)
     print(f"placements verified: {good}/{len(mv)}   learned piece-minus-cursor offset (cells): dx {b.cal.dx:+.2f} dy {b.cal.dy:+.2f} gain {b.cal.gain:.2f}")
     if mv:
