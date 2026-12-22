@@ -1,0 +1,41 @@
+{
+ "id": "value-net-34e8ebe8",
+ "name": "value-net",
+ "kind": 4,
+ "eval": 2,
+ "K": 0,
+ "M": 0,
+ "beam": 0,
+ "time_aware": true,
+ "gamma": 0.97,
+ "death": 0.0,
+ "combo_bonus": 0.0,
+ "weights": {},
+ "network": "value-net-f4ca5673.npz",
+ "training": {
+  "method": "td-ntuple",
+  "games": 34816,
+  "gamma": 0.97,
+  "warm": "value-net-3ce78983.npz",
+  "validation_mean": 2003.3,
+  "scoring": "triangular"
+ },
+ "stats": {
+  "games": 1000,
+  "profile": "mixed",
+  "max_moves": 200,
+  "mean": 1963.324,
+  "median": 2103.5,
+  "p10": 1005.7,
+  "high": 3268.0,
+  "pieces": 174.899,
+  "lines": 90.159,
+  "multi_clears": 22.352,
+  "board_locked_rate": 0.261,
+  "decision_ms_mean": 1.291,
+  "decision_ms_max": 35.713,
+  "wall_s": 20.311
+ },
+ "created": 1797946551.542328,
+ "parent": "value-net-8272f896"
+}

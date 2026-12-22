@@ -1,0 +1,26 @@
+{
+ "id": "value-net-8272f896",
+ "name": "value-net",
+ "kind": 4,
+ "eval": 2,
+ "K": 0,
+ "M": 0,
+ "beam": 0,
+ "time_aware": false,
+ "gamma": 0.97,
+ "death": 0.0,
+ "combo_bonus": 0.0,
+ "weights": {},
+ "network": "value-net-f4ca5673.npz",
+ "training": {
+  "method": "td-ntuple",
+  "games": 34816,
+  "gamma": 0.97,
+  "warm": "value-net-3ce78983.npz",
+  "validation_mean": 2003.3,
+  "scoring": "triangular"
+ },
+ "stats": {},
+ "created": 1797946477.4618566,
+ "parent": ""
+}

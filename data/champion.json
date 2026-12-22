@@ -1,0 +1,69 @@
+{
+ "current": "value-net-34e8ebe8",
+ "history": [
+  {
+   "from": null,
+   "to": "balanced-a4d6a721",
+   "at": 1797946497.635301,
+   "evidence": "initial hand-written strategy"
+  },
+  {
+   "from": "balanced-a4d6a721",
+   "to": "value-net-34e8ebe8",
+   "at": 1797946551.5451956,
+   "evidence": {
+    "block": 1,
+    "champion": {
+     "games": 1000,
+     "profile": "mixed",
+     "max_moves": 200,
+     "mean": 1419.117,
+     "median": 1760.0,
+     "p10": 388.8,
+     "high": 2528.0,
+     "pieces": 139.171,
+     "lines": 68.385,
+     "multi_clears": 15.083,
+     "board_locked_rate": 0.487,
+     "decision_ms_mean": 2.523,
+     "decision_ms_max": 76.21,
+     "wall_s": 33.285
+    },
+    "challenger": {
+     "games": 1000,
+     "profile": "mixed",
+     "max_moves": 200,
+     "mean": 1963.324,
+     "median": 2103.5,
+     "p10": 1005.7,
+     "high": 3268.0,
+     "pieces": 174.899,
+     "lines": 90.159,
+     "multi_clears": 22.352,
+     "board_locked_rate": 0.261,
+     "decision_ms_mean": 1.291,
+     "decision_ms_max": 35.713,
+     "wall_s": 20.311
+    },
+    "paired": {
+     "mean_diff": 544.2,
+     "mean_ci": [
+      501.1,
+      589.1
+     ],
+     "median_ci": [
+      300.0,
+      393.5
+     ],
+     "p10_ci": [
+      495.0,
+      852.3
+     ],
+     "win_rate": 0.923,
+     "locked_diff": -0.226
+    }
+   }
+  }
+ ],
+ "trials": 2
+}
