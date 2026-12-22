@@ -29,7 +29,7 @@ Solver-first bot for private, authorised practice of an 8x8 block puzzle through
 ```
 
 Run once (and again after an update that changes the profile). It adds Block Party to `~/GamePilotData`, where every
-GamePilot version finds it, and opens GamePilot from the Desktop shortcut. Pick **Block Party** in the game list, open a
+GamePilot version finds it, then finds GamePilot on this Mac and starts it (`--no-open` skips that). Pick **Block Party** in the game list, open a
 game in iPhone Mirroring, press **Calibrate**, then **Start**. GamePilot provides capture, recording, emergency stop and the safety
 guard that checks every mouse event; `blockparty/gamepilot_plugin.py` provides the vision and the moves. It needs the
 GamePilot from the `brickbreaker` project (the version with drag support).
