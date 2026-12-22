@@ -6,3 +6,5 @@ engine/*.so
 engine/*.tmp
 runs/
 dist/
+data/drag_calibration.json
+data/personal_best.json

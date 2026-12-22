@@ -231,7 +231,8 @@ def read(img, geom=None):
         if rd.screen == "unknown":
             rd.issues.append("dimmed screen")
         return rd
-    if not 90 < _patch(img, g, -.7, .2, 0, .4, 0, 1)[0] < 220:
+    # purple header left or right of the score; a dragged piece can cover one side, not both
+    if not any(90 < q[0] < 220 for q in (_patch(img, g, -.7, .2, 0, .4, 0, 1), _patch(img, g, -.7, 6, 0, .4, -.4, .4))):
         rd.issues.append("header colour"); return rd
     rd.screen = "play"
     rd.board, bad, rd.confidence = read_board(img, g)

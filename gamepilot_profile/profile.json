@@ -1,0 +1,15 @@
+{
+  "id": "block_party",
+  "name": "Block Party (fit blocks, clear lines)",
+  "plugin": "block_party",
+  "objective": "Score as many points as possible before the clock runs out without locking the board.",
+  "rules": "Drag the three tray pieces onto an 8x8 board. Full rows and columns clear. A new tray comes after all three are placed. The game ends when no remaining piece fits.",
+  "viewport": {"aspect": 2.1727, "orientation": "portrait"},
+  "vision": {"canonical_width": 360},
+  "controls": {"input": "drag", "drag_calibrated": true, "auto_start_rounds": false,
+               "notes": "No drag wizard needed: the bot measures how the piece follows the pointer during every drag."},
+  "safety": {"max_hold_seconds": 6.0, "max_gestures_per_second": 4.0},
+  "physics_defaults": {},
+  "strategy_defaults": {},
+  "simulator": {"game_seconds": 300.0}
+}

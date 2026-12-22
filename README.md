@@ -21,6 +21,22 @@ Solver-first bot for private, authorised practice of an 8x8 block puzzle through
 
 **Emergency stop:** Esc, pointer into the top-left screen corner, or the panel's red button.
 
+
+## Play it from GamePilot
+
+```sh
+./add_to_gamepilot.sh
+```
+
+Run once (and again after an update that changes the profile). It adds Block Party to `~/GamePilotData`, where every
+GamePilot version finds it, and opens GamePilot from the Desktop shortcut. Pick **Block Party** in the game list, open a
+game in iPhone Mirroring, press **Calibrate**, then **Start**. GamePilot provides capture, recording, emergency stop and the safety
+guard that checks every mouse event; `blockparty/gamepilot_plugin.py` provides the vision and the moves. It needs the
+GamePilot from the `brickbreaker` project (the version with drag support).
+
+Tests against the real GamePilot engine: `GAMEPILOT_SRC=/path/to/brickbreaker python -m pytest tests/test_gamepilot.py`
+(using GamePilot's Python environment). They use the practice simulator, not a phone.
+
 ## First run on the Mac
 
 1. `./install.sh`, open iPhone Mirroring, start a game, `./bp doctor`. Grant Screen Recording and
