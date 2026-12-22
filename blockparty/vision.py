@@ -38,6 +38,7 @@ class Reading:
     time_left: int = None
     issues: list = field(default_factory=list)
     confidence: float = 0.
+    bad: list = field(default_factory=list)             # cells that do not look settled
 
     @property
     def ok(self):
@@ -142,7 +143,8 @@ def read_tray(img, g):
         if abs(bx - ax - nc * s) > max(.10 * nc * s, 2.6) or abs(by - ay - nr * s) > max(.22 * nr * s, 2.6) or nc > 5 or nr > 5:
             issues.append(f"tray {k} scale"); continue
         cx, cy = x0 + ax + nc * s / 2, y0 + ay + nr * s / 2
-        if abs(cx - g.x - SLOTS[k] * g.p) > .28 * g.p or abs(cy - g.y - SLOT_Y * g.p) > .28 * g.p:
+        # some shapes are drawn up to one tray cell off-centre (live game: XX/X. by a half, XXX/X../X.. by one)
+        if abs(cx - g.x - SLOTS[k] * g.p) > .62 * g.p or abs(cy - g.y - SLOT_Y * g.p) > .28 * g.p:
             issues.append(f"tray {k} moving"); continue
         cells, px = [], []
         for r in range(nr):
@@ -236,6 +238,7 @@ def read(img, geom=None):
         rd.issues.append("header colour"); return rd
     rd.screen = "play"
     rd.board, bad, rd.confidence = read_board(img, g)
+    rd.bad = bad
     if bad:
         rd.issues.append(f"unsettled cells {bad[:6]}")
     rd.tray, ti = read_tray(img, g); rd.issues += ti
@@ -249,9 +252,9 @@ def read(img, geom=None):
 
 
 # ---- dragging ----
-def find_float(img, before, g, mask, color, prefer=None):
+def find_float(img, before, g, mask, color, near=None):
     """Top-left (in fractional cells: row, col) of the dragged piece, or None.
-    Uses only pixels that changed since `before` and have the piece's own hue."""
+    Uses only pixels that changed since `before` and have the piece's own hue. near=(row, col): look only within .8 cell of it."""
     k = 14 / g.p                                           # 14 px per cell is plenty for +-0.05 cell after interpolation
     M = np.float32([[k, 0, -(g.x - g.p * 1.5) * k], [0, k, -(g.y - g.p * 3) * k]]); size = (14 * 11, 14 * 16)
     a, b = [cv2.warpAffine(cv2.GaussianBlur(q, (0, 0), max(.4 / k, .3)), M, size).astype(np.float32) for q in (img, before)]
@@ -265,7 +268,12 @@ def find_float(img, before, g, mask, color, prefer=None):
         ker[4 + r * 14:4 + (r + 1) * 14, 4 + c * 14:4 + (c + 1) * 14] = 1
     pad = 60
     res = cv2.matchTemplate(cv2.copyMakeBorder(like, pad, pad, pad, pad, cv2.BORDER_CONSTANT), ker, cv2.TM_CCORR) / (len(cs) * 196)
-    _, v, _, (mx, my) = cv2.minMaxLoc(res)
+    if near is not None:
+        cy, cx = (near[0] + 3) * 14 + pad - 4, (near[1] + 1.5) * 14 + pad - 4; lim = np.zeros(res.shape, np.uint8)
+        lim[max(0, int(cy - 11)):max(0, int(cy + 12)), max(0, int(cx - 11)):max(0, int(cx + 12))] = 1
+        if not lim.any():
+            return None
+    _, v, _, (mx, my) = cv2.minMaxLoc(res, None if near is None else lim)
     if v < .45:
         return None
 
@@ -278,16 +286,21 @@ def find_float(img, before, g, mask, color, prefer=None):
     return (y - pad + 4) / 14 - 3, (x - pad + 4) / 14 - 1.5
 
 
-def preview_visible(img, before, g, mask, pos, color):
-    """Fraction of exposed target-cell borders that turned towards the piece colour."""
-    r0, c0 = divmod(pos, 8); u = np.array(color) / np.linalg.norm(color); hits = tot = 0
-    for r, c in R.cells_of(mask):
-        for q in ((.01, .05, .2, .8), (.94, .98, .2, .8), (.2, .8, .01, .05), (.2, .8, .94, .98)):
-            a, b = _patch(img, g, r0 + r, c0 + c, *q), _patch(before, g, r0 + r, c0 + c, *q); d = a - b
-            if np.linalg.norm(a) > .8 * np.linalg.norm(color):
-                continue                                   # covered by the piece itself
-            tot += 1; hits += d @ u > 12
-    return hits / tot if tot else 0.
+def lines_lit(img, before, g, board, mask, pos, color):
+    """While a piece hovers where it would clear lines, the game paints those whole lines in the piece's colour.
+    True if exactly the lines that dropping `mask` at `pos` clears are lit: the game's own confirmation of the target."""
+    u = np.array(color) / np.linalg.norm(color); r0, c0 = divmod(pos, 8); like = lambda q: q @ u > .985 * np.linalg.norm(q) and np.linalg.norm(q) > .6 * np.linalg.norm(color)
+    near = {(r0 + r + a, c0 + c + b) for r, c in R.cells_of(mask) for a in (-1, 0, 1) for b in (-1, 0, 1)}          # may be covered by the piece or its shadow
+    tell = [(r, c) for r in range(8) for c in range(8) if board >> (r * 8 + c) & 1 and (r, c) not in near and not like(_patch(before, g, r, c, .3, .7, .3, .7))]
+
+    def lit(p):
+        full = board | mask << p; rows = {i for i in range(8) if full >> 8 * i & 255 == 255}; cols = {i for i in range(8) if all(full >> (8 * r + i) & 1 for r in range(8))}
+        return {(r, c) for r, c in tell if r in rows or c in cols}
+    want = lit(pos)
+    if len(want) < 2 or any(lit(p) == want for dr in (-1, 0, 1) for dc in (-1, 0, 1) if (dr or dc) and 0 <= r0 + dr < 8 and 0 <= c0 + dc < 8
+                            for p in [(r0 + dr) * 8 + c0 + dc] if R.can_place(board, mask, p)):
+        return False                                       # a neighbouring drop would look the same: this proves nothing
+    return {q for q in tell if like(_patch(img, g, *q, .3, .7, .3, .7))} == want
 
 
 def annotate(img, rd, target=None):
@@ -320,10 +333,12 @@ class Stabilizer:
     """Temporal consistency: a reading counts only after `need` consecutive identical good frames."""
 
     def __init__(self, need=3):
-        self.need, self.prev, self.run = need, None, 0
+        self.need, self.prev, self.run, self.at = need, None, 0, []
 
     def push(self, rd):
         k = rd.key() if rd.ok else rd.screen if rd.screen == "game_over" else None
-        self.run = self.run + 1 if k is not None and k == self.prev else int(k is not None)
-        self.prev = k
+        at = [p.center for p in rd.tray if p]              # pieces must also have stopped moving
+        still = len(at) == len(self.at) and all(abs(a - b) < .06 * rd.geom.p for p, q in zip(at, self.at) for a, b in zip(p, q))
+        self.run = self.run + 1 if k is not None and k == self.prev and still else int(k is not None)
+        self.prev, self.at = k, at
         return self.run >= self.need

@@ -7,6 +7,9 @@ from . import rules as R, vision as V
 from .shapes import MASKS, belief
 
 
+SHIFT = {R.parse("XX/X."): .5, R.parse("XXX/X../X.."): 1.}      # shapes the real game draws off-centre (cells)
+
+
 class DeviceLost(RuntimeError):
     pass
 
@@ -16,7 +19,7 @@ class SimPhone:
     simulated = True
     COL = [(60, 180, 240), (60, 125, 230), (50, 40, 200), (215, 175, 80), (215, 65, 50), (200, 55, 120)]
 
-    def __init__(self, seed=0, width=640, lift=1.7, gain=1.0, lag=.05, duration=300, scoring=None, faults=(), weights=None):
+    def __init__(self, seed=0, width=640, lift=1.17, gain=1.0, lag=.05, duration=300, scoring=None, faults=(), weights=None):
         self.rng = random.Random(seed); self.w, self.h = width, int(width * 2868 / 1320); k = width / 1320
         self.g = V.Geometry(58.5 * k, 719 * k, 150.25 * k); self.k = k
         self.t, self.start, self.duration = 0., 0., duration
@@ -46,7 +49,8 @@ class SimPhone:
 
     def _target(self):                                    # centre of the enlarged piece
         ax, ay = self.anchor
-        return ax + (self.pos[0] - ax) * self.gain, ay + (self.pos[1] - ay) * self.gain - self.lift * self.g.p
+        m = self.game.tray[self.held]
+        return (ax + (self.pos[0] - ax) * self.gain + (.1 + SHIFT.get(m, 0)) * self.g.p, ay + (self.pos[1] - ay) * self.gain - (self.lift + _hw(m)[0] / 2) * self.g.p)
 
     def down(self, x, y):
         if self.dead: raise DeviceLost("window gone")
@@ -55,7 +59,7 @@ class SimPhone:
         for i in range(3):
             sx, sy = self.slot_xy(i); m = self.game.tray[i]
             if m and abs(x - sx) < 1.2 * self.g.p and abs(y - sy) < 1.2 * self.g.p and R.placements(self.game.board, m):
-                self.held, self.anchor, self.vis = i, (x, y), (sx, sy)
+                self.held, self.anchor, self.vis = i, (x, y), (sx + SHIFT.get(m, 0) * V.TRAY_CELL * self.g.p, sy)
 
     def move(self, x, y):
         if self.dead: raise DeviceLost("window gone")
@@ -114,11 +118,15 @@ class SimPhone:
                     s = p * (1 - .3 * pop); x, y = g.cell(r, c); self._block(im, x - s / 2, y - s / 2, s, self.COL[self.cells[r, c] - 1])
         for i, m in enumerate(self.game.tray):
             if m and i != self.held:
-                grey = not R.placements(self.game.board, m); s = V.TRAY_CELL * p * (1 + .2 * pop); h, w = _hw(m); x, y = self.slot_xy(i)
+                grey = not R.placements(self.game.board, m); s = V.TRAY_CELL * p * (1 + .2 * pop); h, w = _hw(m); x, y = self.slot_xy(i); x += SHIFT.get(m, 0) * s
                 for r, c in R.cells_of(m): self._block(im, x + (c - w / 2) * s, y + (r - h / 2) * s, s, (118, 118, 118) if grey else self.COL[self.tray_col[i]])
         if self.held is not None:
             m = self.game.tray[self.held]; h, w = _hw(m); col = self.COL[self.tray_col[self.held]]; pos = self._snap()
             if pos is not None:
+                full = self.game.board | m << pos                  # lines this drop would clear light up in the piece's colour
+                for r in range(8):
+                    for c in range(8):
+                        if self.cells[r, c] and (full >> 8 * r & 255 == 255 or all(full >> (8 * a + c) & 1 for a in range(8))): self._block(im, *(v - p / 2 for v in g.cell(r, c)), p, col)
                 for r, c in R.cells_of(m):
                     a, b, d, e = g.box(pos % 8 + c + .02, pos // 8 + r + .02, pos % 8 + c + .97, pos // 8 + r + .97)
                     cv2.rectangle(im, (a, b), (d, e), tuple(int(v * .7) for v in col), max(1, int(p * .03)))

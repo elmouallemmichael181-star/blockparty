@@ -20,15 +20,33 @@ class Bot:
         self.strategy = strategy or S.champion(); self.engine = self.strategy.compile()
         sim = getattr(dev, "simulated", False); self.keep_cal = cal is None and not sim and not observe
         self.cal = cal or (Calibration() if sim else Calibration.load()); self.st = status or Status(); self.st.strategy = self.strategy.id
-        self.stop = False; self.max_moves = max_moves; self.move_s = 1.2; self.geom = self.size = None; self.final = None
+        self.stop = False; self.max_moves = max_moves; self.move_s = .8; self.geom = self.size = None; self.final = None
 
     # -- perception
     def _stopping(self):
         return self.stop or self.dev.stop_requested()
 
-    def look(self, timeout=6., need=3):
-        """Wait for a settled, self-consistent screen. -> (img, reading) ; reading.ok may be False on timeout."""
-        t0, stab, last = self.dev.now(), V.Stabilizer(need), (None, V.Reading())
+    @staticmethod
+    def expected(rd, exp):
+        """After a drop: does everything readable match the predicted position, although the drop animation still runs?
+        -> a reading with the predicted board, or None"""
+        if rd.screen != "play" or any(not i.startswith("unsettled") and "grey/fit" not in i for i in rd.issues):
+            return None
+        bad = set(rd.bad)
+        if any(q not in exp["pop"] for q in bad) and not exp["lines"]:
+            return None
+        if any((rd.board ^ exp["board"]) >> (r * 8 + c) & 1 for r in range(8) for c in range(8) if (r, c) not in bad):
+            return None
+        if exp["tray"] is None and not all(rd.tray) or exp["tray"] is not None and [p and p.mask for p in rd.tray] != exp["tray"]:
+            return None
+        if any(p and p.grey != (not R.placements(exp["board"], p.mask)) for p in rd.tray):
+            return None
+        return V.Reading("play", rd.geom, exp["board"], rd.tray, rd.score, rd.time_left, [], rd.confidence)
+
+    def look(self, timeout=6., need=3, exp=None):
+        """Wait for a settled, self-consistent screen. -> (img, reading) ; reading.ok may be False on timeout.
+        exp: the predicted result of the last drop; as soon as two frames (one if the tray stays the same) agree with it, play on."""
+        t0, stab, last, quick = self.dev.now(), V.Stabilizer(need), (None, V.Reading()), V.Stabilizer(1 if exp and exp["tray"] is not None else 2)
         while True:
             if self._stopping():
                 raise InterruptedError("stopped")
@@ -42,6 +60,10 @@ class Bot:
                 self.rec.frame(img, self.dev.now())
             if not rd.ok and rd.screen != "game_over" and stab.run == 0 and self.dev.now() - t0 > 1.:
                 self.geom = V.find_board(img) or self.geom         # maybe the content moved
+            e = self.expected(rd, exp) if exp else None
+            if exp and quick.push(e or V.Reading(geom=rd.geom)):
+                self.st.score, self.st.time_left, self.st.board = rd.score if rd.score is not None else self.st.score, rd.time_left, e.board
+                return img, e
             last = (img, rd)
             if stab.push(rd):
                 self.st.score = rd.score if rd.score is not None else self.st.score
@@ -101,20 +123,23 @@ class Bot:
             self.dev.sleep(.2)
 
     def _run(self):
-        fails, banned, prev = 0, set(), None
+        fails, banned, prev, ready, blind, quiet, at = 0, set(), None, None, 0, -9., None
         if self.wait_s and not self._wait_for_game():
             return "no game board appeared"
         while True:
-            self.st.state = "reading"; img, rd = self.look()
+            self.st.state = "reading"; img, rd = ready or self.look(); fresh, ready = ready is not None, None
             if rd.screen == "game_over":
                 self.final = rd.score
                 if self.rec:
                     self.rec.event("game_over", score=rd.score); self.rec.snapshot("game_over", img)
                 return "game over"
+            if not rd.ok and blind < 5 and rd.geom:             # hands off and keep watching: an animation or a menu may pass
+                blind += 1; self.say("cannot read the board yet, waiting: " + "; ".join(rd.issues[:2])); continue
             if not rd.ok:
                 if self.rec:
                     self.rec.event("perception_failed", issues=rd.issues); self.rec.snapshot("unreadable", V.annotate(img, rd) if rd.geom else img)
                 return "perception unreliable: " + "; ".join(rd.issues[:3])
+            blind = 0
             if self.observe:
                 k = rd.key()
                 if k != prev and self.rec:
@@ -126,22 +151,32 @@ class Bot:
                 self.dev.sleep(.3); continue
             if self.max_moves is not None and self.st.placed >= self.max_moves:
                 return "move limit"
-            self.st.state = "planning"; choice = self.plan(rd, banned)
+            if banned and rd.key() != at:
+                banned = set()                              # those failures belonged to another position
+            at = rd.key(); self.st.state = "planning"; choice = self.plan(rd, banned)
             if choice is None:
-                if banned:
-                    return "no untried legal move after failures"
-                self.dev.sleep(.3); fails += 1
+                banned = set(); self.dev.sleep(.3); fails += 1       # spots that failed earlier get another chance
                 if fails > 10:
-                    return "board locked but no game-over screen"
+                    return "no move works: board locked without a game-over screen, or every drop was refused"
                 continue
             slot, pos, plan, alts, ms, nodes = choice; pc = rd.tray[slot]; want, lines = R.apply(rd.board, pc.mask, pos)
             self.st.state = "dragging"; self.st.move = f"slot {slot + 1} -> row {pos // 8 + 1}, col {pos % 8 + 1}"; t0 = self.dev.now()
             # the board may have changed while planning: act only on a fresh identical frame
-            img = self.dev.grab(); chk = V.read(img, self.geom)
-            if not chk.ok or chk.key() != rd.key():
-                continue
+            if not fresh:
+                img = self.dev.grab(); chk = V.read(img, self.geom)
+                if not chk.ok or chk.key() != rd.key():
+                    continue
+            if lines and lines not in S.scoring().known and self.dev.now() < quiet:
+                self.dev.sleep(quiet - self.dev.now())          # first clears of a size: let the score stop counting so the bonus is read exactly
             res = drag(self.dev, img, rd, slot, pos, self.cal)
-            self.st.state = "verifying"; self.dev.sleep(.12); img2, after = self.look()
+            drop = self.dev.now(); score0 = res.score if drop > quiet else None
+            single = sum(p is not None for p in rd.tray) == 1; r0, c0 = divmod(pos, 8); exp = None
+            if res.released and (not lines or lines in S.scoring().known):         # until a clear's points are known, wait and read them
+                exp = dict(board=want, lines=lines, tray=None if single else [p and p.mask if i != slot else None for i, p in enumerate(rd.tray)],
+                           pop={(r0 + r + a, c0 + c + b) for r, c in R.cells_of(pc.mask) for a in (-1, 0, 1) for b in (-1, 0, 1)})
+            self.st.state = "verifying"; self.dev.sleep(.12); img2, after = self.look(exp=exp)
+            quiet = drop + (1.2 if lines else .5) if exp else -9.             # the score counts up for this long after a drop
+            settled = (score0, after.score if not exp else None)
             now, why = after.board, ""
             others = all((a and a.mask) == (b and b.mask) for i, (a, b) in enumerate(zip(rd.tray, after.tray)) if i != slot)
             last = sum(p is not None for p in rd.tray) == 1
@@ -152,6 +187,8 @@ class Bot:
             elif not done:
                 why = "drop rejected" if after.ok and now == rd.board else "unreadable after drop" if not after.ok else "unexpected board"
             took = self.dev.now() - t0; self.st.move_ms = 1000 * took
+            if done and after.ok:
+                ready = img2, after                       # this verified reading is the start of the next move
             if done:
                 self.st.placed += 1; fails = 0; banned = set(); self.move_s += .2 * (took + ms / 1000 - self.move_s)
             else:
@@ -162,7 +199,7 @@ class Bot:
                 self.rec.event("move", t=self.dev.now(), board=rd.board, tray=[p and p.mask for p in rd.tray], greyed=[bool(p and p.grey) for p in rd.tray],
                                slot=slot, pos=pos, alternatives=alts, predicted=want, actual=now if after.ok else None, predicted_lines=lines,
                                score_before=rd.score, score_after=after.score, predicted_score=None if rd.score is None else rd.score + S.scoring().points(pc.mask, lines),
-                               time_left=rd.time_left, decision_ms=ms, leaves=nodes, move_s=took, confidence=rd.confidence, drag=res.__dict__, ok=done, failure=why)
+                               time_left=rd.time_left, decision_ms=ms, leaves=nodes, move_s=took, confidence=rd.confidence, drag=res.__dict__, settled=settled, ok=done, failure=why)
                 if not done:
                     self.rec.snapshot("failed-" + why.replace(" ", "_"), V.annotate(img2, after, (pc.mask, pos)))
                 elif self.st.placed % 10 == 1:

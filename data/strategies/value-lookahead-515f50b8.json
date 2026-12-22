@@ -21,20 +21,20 @@
   "scoring": "triangular"
  },
  "stats": {
-  "games": 1000,
+  "games": 400,
   "profile": "mixed",
-  "max_moves": 200,
-  "mean": 2078.533,
-  "median": 2206.5,
-  "p10": 1118.8,
-  "high": 3333.0,
-  "pieces": 176.993,
-  "lines": 92.034,
-  "multi_clears": 25.621,
-  "board_locked_rate": 0.223,
-  "decision_ms_mean": 26.124,
-  "decision_ms_max": 143.995,
-  "wall_s": 397.77
+  "max_moves": 300,
+  "mean": 3704.577,
+  "median": 4200.5,
+  "p10": 1155.0,
+  "high": 6061.0,
+  "pieces": 244.562,
+  "lines": 128.097,
+  "multi_clears": 39.02,
+  "board_locked_rate": 0.323,
+  "decision_ms_mean": 24.032,
+  "decision_ms_max": 140.372,
+  "wall_s": 203.525
  },
  "created": 1797946969.8464963,
  "parent": "value-net-34e8ebe8"

@@ -1,3 +1,6 @@
+> The tables below predate the first live game and use the earlier assumed bonus. The live scoring is 10 x n x n
+> (docs/MECHANICS.md). Latest champion comparison under it: `data/champion.json`, last history entry.
+
 # Measured results
 
 **All scores are simulated**, with an assumed line bonus (10, 30, 60, 100... for 1, 2, 3, 4 lines) and

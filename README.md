@@ -40,7 +40,7 @@ source tree, with its tests. The `./bp` commands below run the same bot without 
 ## Status
 
 `docs/MECHANICS.md` lists what is known about the game; `docs/RESULTS.md` has the measurements.
-Offline results are **simulated games under an assumed line bonus**. The macOS layer (`blockparty/mac.py`)
+Offline results are **simulated games; the line bonus follows the two clears seen live**. The macOS layer (`blockparty/mac.py`)
 was written without access to a Mac and is untested on real hardware.
 
 ## How it works

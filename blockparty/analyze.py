@@ -106,7 +106,8 @@ def session_moves(evs):
     final = next((e["score"] for e in evs if e["kind"] == "game_over"), None)
     for i, e in enumerate(mv):
         nxt = mv[i + 1]["drag"].get("score") if i + 1 < len(mv) else final
-        out.append({**e, "shape": e["tray"][e["slot"]], "ok": e["ok"] and e["actual"] is not None, "score_before": e["drag"].get("score"), "score_after": nxt})
+        a, b = (e["settled"] if "settled" in e else (e["drag"].get("score"), nxt))                # fast play records only scores known to have stopped counting
+        out.append({**e, "shape": e["tray"][e["slot"]], "ok": e["ok"] and e["actual"] is not None, "score_before": a, "score_after": b})
     return out
 
 
@@ -142,10 +143,9 @@ def apply_learning(reports, name, log=print):
     done[source] = dict(name=name, at=time.time(), pieces=n, moves=len(reports["moves"])); led.write_text(json.dumps(done, indent=1))
     conf = {k: v["bonus"] for k, v in fit.items() if v["confirmed"] and k > 0}
     if conf:
-        line = [0.0] * 17
-        for k in range(1, 17):                       # unobserved sizes: extend by the last known step, never below linear growth
-            line[k] = float(conf[k]) if k in conf else max(line[k - 1] + (line[k - 1] - line[k - 2] if k > 1 else 0), line[k - 1] * k / max(k - 1, 1))
-        (DATA / "scoring.json").write_text(json.dumps(dict(name="fitted", per_cell=1.0, line=line, confirmed=False), indent=1))
+        unit = sorted(b / (10 * k * k) for k, b in conf.items())[len(conf) // 2]
+        line = [float(conf.get(k, 10 * k * k * unit)) for k in range(17)]     # unobserved sizes follow the 10 n^2 rule seen so far
+        (DATA / "scoring.json").write_text(json.dumps(dict(name="fitted", per_cell=1.0, line=line, confirmed=False, known=sorted(conf)), indent=1))
         log(f"scoring model updated from footage for {sorted(conf)} line(s); retrain with ./bp train")
     log(f"learned {n} pieces, {len(reports['moves'])} moves from {name}")
     return True

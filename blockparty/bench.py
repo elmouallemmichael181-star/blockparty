@@ -11,7 +11,7 @@ def seeds(split, n, block=0):
     return list(range(split + block * 10**6, split + block * 10**6 + n))
 
 
-def evaluate(s, sd, profile="mixed", max_moves=200, threads=None):
+def evaluate(s, sd, profile="mixed", max_moves=300, threads=None):
     t = time.time(); r = nt.play(s.compile(), sd, profile, max_moves, threads)
     x = r["score"]
     stats = dict(games=len(sd), profile=profile, max_moves=max_moves, mean=x.mean(), median=np.median(x), p10=np.percentile(x, 10),
@@ -41,7 +41,7 @@ def table(rows):
     return head + "\n" + "\n".join(f"| {n} | " + " | ".join(f"{s[c]:.2f}" if s[c] < 10 else f"{s[c]:.0f}" for c in cols) + " |" for n, s in rows)
 
 
-def compare(strats, n=1000, split=TEST, block=0, profile="mixed", max_moves=200, log=print):
+def compare(strats, n=1000, split=TEST, block=0, profile="mixed", max_moves=300, log=print):
     out = []
     for s in strats:
         r, st = evaluate(s, seeds(split, n, block), profile, max_moves)

@@ -56,6 +56,7 @@ class Scoring:
     per_cell: float = 1.0
     line: list = field(default_factory=lambda: [10 * n * (n + 1) / 2 for n in range(17)])
     confirmed: bool = False
+    known: list = field(default_factory=list)        # line counts whose bonus was confirmed in real games
 
     def points(self, mask, lines):
         return self.per_cell * bin(mask).count("1") + self.line[lines]

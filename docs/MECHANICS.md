@@ -34,12 +34,18 @@ two of them show 10-column boards, so they are **not** used for dimensions or sc
 | Whether piece choice depends on the board | Not testable with 5 trays |
 | Whether pieces can be rotated | Never seen; never assumed |
 
+## First live game (2026-12-22, iPhone Mirroring, 2 minutes)
+
+| Finding | Evidence |
+|---|---|
+| Clearing n lines at once pays 10 x n x n | 1 line: +10; 3 lines: "COMBO x3 +90". One observation each; other sizes extrapolated |
+| The held piece follows the cursor 1:1, bottom edge 1.17 cells above it, centre 0.1 cell right | all drags that could be measured, within 0.06 cell |
+| Lines a drop would clear light up in the piece's colour while hovering | seen for the 3-line clear |
+| XX/X. is drawn half a cell off-centre, XXX/X../X.. a full cell, in the tray | 2 and 1 observations |
+| New tray readable about 0.4 s after a drop; combo animation covers the board for up to 1.4 s | frame timing |
+
 ## Closing the gaps
 
-Record a few games that clear one, two and three lines (or use `./bp coach` while you play), then
-
-    ./bp replay game.mov --learn     # or: ./bp analyze   for the bot's own sessions
-    ./bp train
-
-A bonus is marked confirmed only after three observations that all agree. Disagreement for the same
-number of lines is evidence of a streak rule and is printed as such.
+GamePilot does this by itself after each game (`blockparty/learner.py`). By hand: `./bp replay game.mov --learn`, `./bp analyze`,
+`./bp train`. A bonus counts as confirmed after three observations that agree (at least 80% of all). Until then the bot waits
+for the score to stop counting after a clear, so that it can read the bonus exactly.

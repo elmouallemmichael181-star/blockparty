@@ -105,7 +105,7 @@ def solve(strat, board, masks, moves_left=10**6, seed=1, budget_ms=0.0, cap=8):
     return list(out[:k]), nodes.value
 
 
-def play(strat, seeds, profile="mixed", max_moves=200, threads=None):
+def play(strat, seeds, profile="mixed", max_moves=300, threads=None):
     n = len(seeds)
     out = (Result * n)()
     _lib.bp_play(strat, (ct.c_uint64 * n)(*seeds), n, PROFILES[profile], max_moves, threads or THREADS, out)
@@ -115,7 +115,7 @@ def play(strat, seeds, profile="mixed", max_moves=200, threads=None):
                     dtype=[(k, float) for k in ("score", "pieces", "lines", "multi", "dead", "ms", "max_ms")])
 
 
-def td_train(strat, seed0, rounds, per_round, profile="mixed", max_moves=200, alpha=1.0, threads=None):
+def td_train(strat, seed0, rounds, per_round, profile="mixed", max_moves=300, alpha=1.0, threads=None):
     return _lib.bp_td_train(strat, seed0, rounds, per_round, PROFILES[profile], max_moves, threads or THREADS, alpha)
 
 

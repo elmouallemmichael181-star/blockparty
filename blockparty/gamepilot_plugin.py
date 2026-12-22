@@ -15,7 +15,7 @@ from .bot import Bot                                         # noqa: E402
 from .device import SimPhone                                 # noqa: E402
 from .recorder import Recorder                               # noqa: E402
 
-GAP = .8            # seconds without a frame: GamePilot was paused or lost the window; plan afresh
+GAP = 2.5           # seconds without a frame: GamePilot was paused or lost the window; plan afresh (shorter stalls just continue)
 
 
 class Vision:
@@ -59,7 +59,7 @@ class _LockstepDevice:
 
     def __init__(self, simulated):
         self.cv, self.turn, self.killed, self.simulated = threading.Condition(), "engine", False, simulated
-        self.img, self.t, self.fresh, self.out, self.last = None, 0., False, [], (0, 0)
+        self.img, self.t, self.fresh, self.out, self.last, self.home = None, 0., False, [], (0, 0), None
 
     def _yield(self):
         self.fresh = False
@@ -102,9 +102,9 @@ class _LockstepDevice:
         w, h = self.size(); self.last = (x, y)
         self.out.append((action, min(max(x / w, .012), .988), min(max(y / h, .012), .988)))
 
-    def down(self, x, y): self._put("press", x, y)
+    def down(self, x, y): self.home = (x, y); self._put("press", x, y)
     def move(self, x, y): self._put("move", x, y)
-    def up(self): self._put("release", *self.last)
+    def up(self): self.home = None; self._put("release", *self.last)
 
 
 class Strategy:
@@ -148,7 +148,11 @@ class Strategy:
         if obs.state == "game_over" and (self.dev is None or self.ended):
             self.last_t = obs.t; return base.Decision(reason="game over", confidence=1.)
         if self.dev is None or self.ended is not None or obs.t - self.last_t > GAP or obs.t < self.last_t:
-            self._start()
+            old = self.dev; self._start()
+            if old and old.home:                                  # a drag was cut off: put the piece back instead of dropping it anywhere
+                w, h = old.size(); u, v = old.home[0] / w, old.home[1] / h; self.last_t = obs.t
+                return base.Decision(reason="drag was interrupted, putting the piece back", confidence=1.,
+                                     gestures=[base.DragAction(a, u, v, self.gesture, "put back") for a in ("move", "release")])
         if obs.t - self.beat > 1 or obs.t < self.beat:
             self.beat = obs.t; learner.touch_playing()
         self.last_t = obs.t; n = len(self.msgs); before = (self.bot.st.placed, self.bot.st.failed)

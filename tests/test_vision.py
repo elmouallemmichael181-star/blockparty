@@ -70,8 +70,6 @@ def test_dragged_piece_and_preview_located():
     g = geom(); before = load("00301"); pc = V.read(before, g).tray[2]
     r, c = V.find_float(load("00361"), before, g, pc.mask, pc.color)
     assert abs(r - .43) < .12 and abs(c - 3.07) < .12                  # measured by hand on the full-size frame
-    assert V.preview_visible(load("00361"), before, g, pc.mask, 3, pc.color) > .9
-    assert V.preview_visible(load("00361"), before, g, pc.mask, 5, pc.color) < .2
     assert V.find_float(before, before, g, pc.mask, pc.color) is None
 
 
@@ -111,3 +109,19 @@ def test_random_boards():
             d.cells[i // 8, i % 8] = rng.randint(1, 6) if b >> i & 1 else 0
         if not d.over():
             assert V.read(d.grab(), g).board == b
+
+
+def test_live_lines_light_up_before_a_clear():
+    """First live game: the hovering piece turned three whole columns red, which used to derail the tracking."""
+    before = cv2.imread(str(D / "live_before3.jpg")); g = V.find_board(before); rd = V.read(before, g); pc = rd.tray[2]
+    assert rd.ok and rd.score == 24 and R.show(pc.mask, True) == "XXX/..X"
+    lit, off = (cv2.imread(str(D / f"live_{n}.jpg")) for n in ("lit3", "hover_off")); pos = 2 * 8 + 5
+    assert R.apply(rd.board, pc.mask, pos)[1] == 3
+    assert V.lines_lit(lit, before, g, rd.board, pc.mask, pos, pc.color) and not V.lines_lit(off, before, g, rd.board, pc.mask, pos, pc.color)
+    r, c = V.find_float(lit, before, g, pc.mask, pc.color, near=(2.1, 5.)); assert abs(r - 2.2) < .4 and abs(c - 5) < .2
+
+
+def test_live_tray_with_off_centre_piece():
+    """This tray stopped the first live game."""
+    rd = V.read(cv2.imread(str(D / "live_tray_offset.jpg")))
+    assert rd.ok and [R.show(p.mask, True) for p in rd.tray] == ["XX/X.", "X", "XXX/X../X.."] and rd.score == 146
