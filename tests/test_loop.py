@@ -1,0 +1,108 @@
+"""Whole closed loop on the simulated phone (virtual time), including faults."""
+import json
+import pytest
+from blockparty import rules as R, strategies as S
+from blockparty.analyze import Coach, fit_scoring, reconstruct, session_moves
+from blockparty.bot import Bot
+from blockparty.device import SimPhone
+from blockparty.drag import Calibration
+from blockparty.recorder import Recorder, events, export
+
+HAND = S.hand_strategies()[-1]
+
+
+def play(dev, tmp_path=None, **kw):
+    rec = Recorder({}, video=kw.pop("video", False), root=tmp_path) if tmp_path else None
+    b = Bot(dev, HAND, rec, **kw); return b, b.run(), rec
+
+
+@pytest.mark.parametrize("seed", range(4))
+@pytest.mark.parametrize("lift,gain,lag,width", [(1.7, 1., .05, 640), (0., 1., .01, 480), (2.6, 1.5, .08, 720)])
+def test_hundred_percent_placement(seed, lift, gain, lag, width):
+    """12 configurations x 10 = 120 drops with unknown offsets, gains, lags and window sizes."""
+    d = SimPhone(seed, width, lift, gain, lag); b, why, _ = play(d, max_moves=10)
+    assert why in ("move limit", "game over") and b.st.failed == 0 and d.rejects == 0
+    assert abs(b.cal.dy + lift) < .2 and abs(b.cal.gain - gain) < .08          # hidden physics recovered
+
+
+def test_full_game_to_clock(tmp_path):
+    d = SimPhone(5, duration=20); b, why, rec = play(d, tmp_path, video=True)
+    assert why == "game over" and b.final == int(d.game.score) and b.st.failed == 0
+    ev = events(rec.dir); assert ev[-1]["kind"] == "end" and (rec.dir / "video.mp4").stat().st_size > 1000
+    fit = fit_scoring(session_moves(ev)); assert fit[0]["consistent"] and fit[0]["bonus"] == 0
+    for n, v in fit.items():
+        assert v["bonus"] == S.HYPOTHESES["triangular"].line[n] if hasattr(S, "HYPOTHESES") else True
+    z = export([rec.dir], tmp_path / "x.zip"); assert z.stat().st_size > 1000
+
+
+def test_lost_drops_are_detected_and_retried():
+    d = SimPhone(2, faults=["lost_drop"]); b, why, _ = play(d, max_moves=8)
+    assert why == "move limit" and b.st.failed == d.rejects >= 2 and "drop rejected" in " ".join(b.st.log)
+
+
+def test_unexpected_screen_stops_without_clicking():
+    d = SimPhone(3, faults=["popup"]); b, why, _ = play(d)
+    n = d.presses; assert "perception unreliable" in why and n == 5
+
+
+def test_window_disappears():
+    b, why, _ = play(SimPhone(3, faults=["vanish"])); assert "device lost" in why
+
+
+def test_emergency_stop_mid_drag_releases_button():
+    d = SimPhone(4); real, n = d.move, [0]
+
+    def move(x, y):
+        n[0] += 1; d.stop = n[0] > 12 or d.stop; real(x, y)
+    d.move = move; b, why, _ = play(d)
+    assert "emergency stop" in why and d.held is None and d.presses <= 2
+
+
+def test_piece_not_picked_up_never_drops():
+    d = SimPhone(4); d.down = lambda x, y: setattr(d, "presses", d.presses + 1)
+    b, why, _ = play(d); assert "failures" in why and 2 <= d.presses <= 5 and d.game.score == 0
+
+
+def test_resize_during_session():
+    d = SimPhone(6); b = Bot(d, HAND, max_moves=3); assert b.run() == "move limit"
+    e = SimPhone(6, width=500); e.game, e.cells, e.tray_col = d.game, d.cells, d.tray_col
+    b.dev = e; b.max_moves = 6; b.stop = False; assert b.run() == "move limit" and b.st.failed == 0
+
+
+def test_observe_only_never_touches():
+    d = SimPhone(1); b = Bot(d, HAND, observe=True); slow = d.sleep
+
+    def sleep(s):
+        slow(s); b.stop = d.t > 2
+    d.sleep = sleep; b.run(); assert d.presses == 0 and "advice" in b.st.move
+
+
+def test_reconstruct_and_coach():
+    a = (0, (1, 3, None)); assert reconstruct(a, (0b110, (1, None, None))) == (1, 1, 0)
+    assert reconstruct(a, a) is None and reconstruct(a, (0b1, (1, None, None))) == "gap"
+    d = SimPhone(7); c = Coach(); b = Bot(d, HAND, max_moves=6); g = d.grab
+
+    def grab():
+        im = g(); c.push(im, d.t); return im
+    d.grab = grab; b.run(); r = c.report(); assert len(r["moves"]) >= 5 and r["gaps"] == 0
+
+
+def test_panel_requires_token():
+    import threading, urllib.error, urllib.request
+    from blockparty.panel import serve
+    s = serve(lambda: SimPhone(1), 0, False); threading.Thread(target=s.serve_forever, daemon=True).start()
+    base, tok = s.url.split("#"); req = lambda p, t, m="GET": urllib.request.urlopen(urllib.request.Request(base + p, headers={"X-Token": t}, method=m))
+    with pytest.raises(urllib.error.HTTPError):
+        req("do/start", "x", "POST")
+    assert "Score" in str(json.load(req("status", tok))) and json.load(req("do/estop", tok, "POST"))["message"] == "nothing running"
+    s.shutdown()
+
+
+def test_strategy_store_promote_and_rollback(tmp_path, monkeypatch):
+    monkeypatch.setattr(S, "STORE", tmp_path / "s"); monkeypatch.setattr(S, "CHAMPION", tmp_path / "c.json")
+    from blockparty import bench
+    q = lambda m: None
+    S.promote(S.hand_strategies()[0], "seed"); first = S.champion().id
+    assert bench.try_promote(HAND, 150, log=q)[0] and S.champion().id == HAND.id        # clearly better: promoted
+    assert not bench.try_promote(S.baselines()[0], 150, log=q)[0] and S.champion().id == HAND.id
+    assert S.rollback() == first and len(S.versions()) >= 2

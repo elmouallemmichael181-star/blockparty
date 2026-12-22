@@ -1,0 +1,6 @@
+#!/bin/sh
+# single entry point: ./bp <command>   (no command = control panel)
+cd "$(dirname "$0")" || exit 1
+PY=.venv/bin/python; [ -x "$PY" ] || PY=python3
+[ $# -eq 0 ] && set -- panel
+exec "$PY" -m blockparty.cli "$@"

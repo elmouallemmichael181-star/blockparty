@@ -1,0 +1,43 @@
+{
+ "id": "balanced-cem-d07187f9",
+ "name": "balanced-cem",
+ "kind": 4,
+ "eval": 1,
+ "K": 0,
+ "M": 0,
+ "beam": 0,
+ "time_aware": false,
+ "gamma": 0.97,
+ "death": 300.0,
+ "combo_bonus": 0.0,
+ "weights": {
+  "filled": -3.909,
+  "edges": -6.357,
+  "holes": -3.069,
+  "dead_ends": -2.401,
+  "regions": -2.335,
+  "largest_region": -2.47,
+  "no_3x3": -14.328,
+  "n_3x3": 1.847,
+  "no_line5": -6.708,
+  "n_line5": -0.667,
+  "no_2x3": -6.942,
+  "no_bigL": 0.994,
+  "near_full_lines": 2.183,
+  "line_fill_sq": 1.816,
+  "mobility": 6.918,
+  "p_stuck": -36.883
+ },
+ "network": "",
+ "training": {
+  "method": "cem",
+  "generations": 9,
+  "pop": 24,
+  "games": 32,
+  "validation_mean": 1522.635,
+  "scoring": "triangular"
+ },
+ "stats": {},
+ "created": 1797945313.281547,
+ "parent": ""
+}
