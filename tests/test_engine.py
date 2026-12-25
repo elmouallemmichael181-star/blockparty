@@ -8,6 +8,22 @@ SC = R.Scoring()
 RAW = nt.Strat(4, 0, 0, 0, 0, 0, .97, 500, 0)
 
 
+@pytest.fixture(autouse=True)
+def same_rules():
+    """Engine rules are global: pin them to the reference's, whatever another import or a learned scoring.json has set."""
+    nt.set_rules(SC)
+    yield
+    from blockparty import strategies as S
+    nt.set_rules(S.scoring())
+
+
+def test_one_default_scoring():
+    from blockparty import strategies as S
+    assert R.Scoring() == R.HYPOTHESES["quadratic"]
+    if not (S.DATA / "scoring.json").exists():
+        assert S.scoring() == R.Scoring()
+
+
 def rand_board(rng, p):
     b = sum(1 << i for i in range(64) if rng.random() < p)
     return b

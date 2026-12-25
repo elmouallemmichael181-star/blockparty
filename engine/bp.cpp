@@ -58,7 +58,7 @@ static inline u64 transpose(u64 x) {
 }
 
 struct Rules { double perCell; double line[17]; };   // line[n] = points for n simultaneous lines
-static Rules G = {1.0, {0, 10, 30, 60, 100, 150, 210, 280, 360, 450, 550, 660, 780, 910, 1050, 1200, 1360}};
+static Rules G = {1.0, {0, 10, 40, 90, 160, 250, 360, 490, 640, 810, 1000, 1210, 1440, 1690, 1960, 2250, 2560}};
 
 struct Catalog { std::vector<Shape> s; std::vector<double> belief; };
 static Catalog C;

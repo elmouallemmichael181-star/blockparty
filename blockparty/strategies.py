@@ -124,7 +124,7 @@ def scoring():
     if f.exists():
         from .rules import Scoring
         return Scoring(**json.loads(f.read_text()))
-    return HYPOTHESES["quadratic"]          # 10 for one line and 90 for three were seen in the first live game
+    return HYPOTHESES["quadratic"]          # 10 for one line and 90 for three were seen in the first live game; also the default of rules.Scoring and engine/bp.cpp
 
 
 nt.set_rules(scoring())

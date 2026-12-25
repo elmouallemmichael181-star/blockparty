@@ -51,10 +51,10 @@ def apply(board, mask, pos):
 
 @dataclass
 class Scoring:
-    """per_cell is CONFIRMED (docs/MECHANICS.md). line[n] is a HYPOTHESIS until a clear is recorded."""
-    name: str = "triangular"
+    """per_cell is CONFIRMED (docs/MECHANICS.md). The default line[n] = 10 n^2 fits the two clears seen live (n = 1 and 3); other sizes are extrapolated."""
+    name: str = "quadratic"
     per_cell: float = 1.0
-    line: list = field(default_factory=lambda: [10 * n * (n + 1) / 2 for n in range(17)])
+    line: list = field(default_factory=lambda: [10.0 * n * n for n in range(17)])
     confirmed: bool = False
     known: list = field(default_factory=list)        # line counts whose bonus was confirmed in real games
 
@@ -63,9 +63,9 @@ class Scoring:
 
 
 HYPOTHESES = {
-    "triangular": Scoring(),
+    "triangular": Scoring("triangular", 1.0, [10 * n * (n + 1) / 2 for n in range(17)]),
     "flat": Scoring("flat", 1.0, [10.0 * n for n in range(17)]),
-    "quadratic": Scoring("quadratic", 1.0, [10.0 * n * n for n in range(17)]),
+    "quadratic": Scoring(),
     "cells_only": Scoring("cells_only", 1.0, [0.0] * 17),
 }
 
